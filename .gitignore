@@ -1,0 +1,29 @@
+# Build artifacts
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ROS
+*.bag
+*.bag.active
+
+# Calibration results (user-specific)
+*.json
+!calibration/*.json
+
+# OS
+.DS_Store
+Thumbs.db
