@@ -11,7 +11,15 @@ setup(
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
-        ("share/" + package_name + "/launch", ["launch/c12_dual_stream.launch.py"]),
+        ("share/" + package_name + "/launch", [
+            "launch/c12_dual_stream.launch.py",
+            "launch/c12_gimbal_control.launch.py",
+            "launch/c12_full_system.launch.py",
+        ]),
+        ("share/" + package_name + "/config", [
+            "config/homography_ir_to_rgb.json",
+            "config/ir_camera_calibration.json",
+        ]),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -26,6 +34,7 @@ setup(
             "c12_fusion_node = c12_stream_node.c12_fusion_node:main",
             "c12_ir_calibration_node = c12_stream_node.c12_ir_calibration_node:main",
             "c12_stereo_calibration_node = c12_stream_node.c12_stereo_calibration_node:main",
+            "c12_gimbal_control = c12_stream_node.c12_gimbal_control_node:main",
         ],
     },
 )

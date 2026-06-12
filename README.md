@@ -1,187 +1,262 @@
-# C12 ROS2 Camera Package
+# C12 ROS2 完整系统
 
-ROS 2 package for C12 dual camera (RGB + IR) streaming, calibration, and image fusion.
+C12 双目相机（RGB + 红外）ROS2 完整解决方案，包含视频流传输、云台控制、图像融合和标定功能。
 
-## Package Structure
+## ✨ 功能特性
+
+- 🎥 **双路视频流** - RGB + 红外实时 RTSP 流
+- 🎮 **键盘云台控制** - WASD 键盘控制云台运动
+- 🔥 **图像融合** - RGB-红外配准融合显示
+- 📐 **完整标定工具** - 红外相机内参标定 + RGB-红外配准标定
+- 🚀 **一键启动** - 单个 launch 文件启动完整系统
+
+## 🚀 快速启动
+
+### 一键启动完整系统（推荐）
+
+```bash
+source /home/qianhai/c12_ws/install/setup.bash
+ros2 launch c12_stream_node c12_full_system.launch.py
+```
+
+**启动包含：**
+- ✅ RGB + 红外双路视频流
+- ✅ WASD 键盘云台控制（默认 3.0°/s）
+- ✅ RGB-红外图像融合显示
+
+详细使用请参考 **[完整系统使用指南 →](FULL_SYSTEM_GUIDE.md)**
+
+### 云台键盘控制
+
+启动后在终端中使用键盘控制：
+
+| 按键 | 功能 | 按键 | 功能 |
+|------|------|------|------|
+| **W** | 向上 | **S** | 向下 |
+| **A** | 向左 | **D** | 向右 |
+| **空格** | 回中 | **1/2/3** | 一键上/中/下 |
+| **Q/Esc** | 退出 | | |
+
+详细说明请参考 **[云台控制文档 →](README_GIMBAL.md)**
+
+## 📡 ROS2 话题
+
+### 原始图像流
+
+```bash
+/c12/rgb/image_raw          # RGB 原始图像 (1280×720)
+/c12/ir/image_raw           # 红外原始图像 (640×480)
+```
+
+### 融合图像
+
+```bash
+/c12/fusion/image           # RGB-红外融合图像
+/c12/ir/colorized           # 伪彩色红外图像
+/c12/rgbt/image_raw         # RGBT 4通道图像 (B,G,R,Thermal)
+```
+
+### 可视化
+
+```bash
+# 使用 Rviz2
+rviz2
+
+# 使用 rqt_image_view
+rqt_image_view /c12/fusion/image
+```
+
+## 📦 包结构
 
 ```
 linux_ros2_c12_stream/
-├── c12_stream_node/
-│   ├── c12_dual_stream_node.py          # Dual camera streaming node
-│   ├── c12_fusion_node.py               # IR/RGB fusion node
-│   ├── c12_ir_calibration_node.py       # IR camera calibration
-│   └── c12_stereo_calibration_node.py   # Stereo calibration (homography)
-├── calibration/                          # Calibration data
-│   ├── ir_camera_calibration.json       # IR camera intrinsics (example)
-│   └── homography_ir_to_rgb.json        # IR→RGB transformation (example)
-├── launch/                               # Launch files
-└── README.md
+├── c12_stream_node/                      # 节点源码
+│   ├── c12_dual_stream_node.py          # 双路视频流节点
+│   ├── c12_gimbal_control_node.py       # 云台控制节点 ⭐新增
+│   ├── c12_fusion_node.py               # 图像融合节点
+│   ├── c12_ir_calibration_node.py       # 红外相机标定节点
+│   └── c12_stereo_calibration_node.py   # RGB-红外配准标定节点
+├── launch/                               # Launch 文件
+│   ├── c12_full_system.launch.py        # 完整系统启动 ⭐新增
+│   ├── c12_dual_stream.launch.py        # 视频流启动
+│   └── c12_gimbal_control.launch.py     # 云台控制启动
+├── config/                               # 配置文件 ⭐新增
+│   ├── homography_ir_to_rgb.json        # RGB-红外配准矩阵
+│   └── ir_camera_calibration.json       # 红外相机内参
+├── calibration/                          # 标定数据（原始）
+├── QUICKSTART.md                         # 快速启动指南 ⭐新增
+├── FULL_SYSTEM_GUIDE.md                  # 完整系统使用指南 ⭐新增
+├── README_GIMBAL.md                      # 云台控制详细说明 ⭐新增
+├── CALIBRATION_GUIDE.md                  # RGB-红外配准标定指南
+├── IR_CALIBRATION_README.md              # 红外相机标定指南
+└── README.md                             # 本文档
 ```
 
-## Quick Start
+## 📚 详细文档
 
-### 1. Start Camera Streams
+### 使用指南
 
+- **[QUICKSTART.md](QUICKSTART.md)** - 快速启动参考（单页速查）
+- **[FULL_SYSTEM_GUIDE.md](FULL_SYSTEM_GUIDE.md)** - 完整系统详细使用指南
+- **[README_GIMBAL.md](README_GIMBAL.md)** - 云台控制详细说明
+
+### 标定指南
+
+- **[CALIBRATION_GUIDE.md](CALIBRATION_GUIDE.md)** - RGB-红外配准标定
+- **[IR_CALIBRATION_README.md](IR_CALIBRATION_README.md)** - 红外相机内参标定
+
+## 🔧 节点详细说明
+
+### 1. 双路视频流节点 (c12_dual_stream_node)
+
+发布 RGB 和红外视频流。
+
+**话题：**
+- 发布: `/c12/rgb/image_raw`, `/c12/ir/image_raw`
+
+**参数：**
+- `rgb_uri` - RGB RTSP URL (默认: `rtsp://192.168.144.108:554/stream=1`)
+- `ir_uri` - 红外 RTSP URL (默认: `rtsp://192.168.144.108:555/stream=2`)
+- `fps` - 发布频率 (默认: 30.0)
+- `show_window` - 显示预览窗口 (默认: true)
+- `rtsp_transport` - 传输协议: tcp/udp (默认: tcp)
+
+**单独启动：**
 ```bash
-ros2 run c12_stream_node c12_dual_stream_node
+ros2 launch c12_stream_node c12_dual_stream.launch.py
 ```
 
-**Published Topics:**
-- `/c12/rgb/image_raw` - RGB camera stream
-- `/c12/ir/image_raw` - IR camera stream
+### 2. 云台控制节点 (c12_gimbal_control_node) ⭐
 
-**Parameters:**
-- `rgb_uri` - RGB RTSP URL (default: `rtsp://192.168.144.108:554/stream=1`)
-- `ir_uri` - IR RTSP URL (default: `rtsp://192.168.144.108:555/stream=2`)
-- `fps` - Publishing rate (default: 30.0)
-- `show_window` - Display preview windows (default: true)
-- `rtsp_transport` - RTSP transport protocol: tcp/udp (default: tcp)
+通过键盘 WASD 控制 C12 云台运动。
 
-### 2. View Fused Image
+**参数：**
+- `gimbal_ip` - 云台 IP 地址 (默认: 192.168.144.108)
+- `gimbal_port` - 云台 UDP 端口 (默认: 5000)
+- `control_speed` - 控制速度 °/s (默认: 3.0)
 
+**单独启动：**
+```bash
+ros2 run c12_stream_node c12_gimbal_control
+```
+
+详细文档: **[README_GIMBAL.md](README_GIMBAL.md)**
+
+### 3. 图像融合节点 (c12_fusion_node)
+
+将红外图像配准到 RGB 坐标系并融合显示。
+
+**话题：**
+- 订阅: `/c12/rgb/image_raw`, `/c12/ir/image_raw`
+- 发布: `/c12/fusion/image`, `/c12/ir/aligned/image_raw`, `/c12/rgbt/image_raw`
+
+**参数：**
+- `homography_json` - 单应性矩阵文件路径
+- `rgb_weight` - RGB 融合权重 (默认: 0.6)
+- `ir_weight` - 红外融合权重 (默认: 0.4)
+- `ir_colormap` - 红外伪彩映射: JET/HOT/INFERNO/MAGMA/PLASMA/TURBO/BONE/NONE (默认: JET)
+- `slop_ms` - 时间同步容差 ms (默认: 50.0)
+
+**单独启动：**
 ```bash
 ros2 run c12_stream_node c12_fusion_node --ros-args \
-  -p homography_json:=calibration/homography_ir_to_rgb.json \
-  -p ir_colormap:=JET \
-  -p rgb_weight:=0.6 \
-  -p ir_weight:=0.4
+  -p homography_json:=install/c12_stream_node/share/c12_stream_node/config/homography_ir_to_rgb.json
 ```
 
-**Published Topics:**
-- `/c12/fused/image_raw` - Fused RGB+IR image
-- `/c12/ir/aligned/image_raw` - IR image aligned to RGB frame
-- `/c12/rgbt/image_raw` - RGBT image (4 channels: B, G, R, Thermal)
+### 4. 红外相机标定节点 (c12_ir_calibration_node)
 
-**View the result:**
-```bash
-ros2 run image_view image_view --ros-args --remap image:=/c12/fused/image_raw
-```
+使用棋盘格标定红外相机内参。
 
-## Calibration Workflow
+**话题：**
+- 订阅: `/c12/ir/image_raw`
 
-### Step 1: IR Camera Calibration
+**参数：**
+- `chessboard_rows` - 内角点行数 (默认: 8)
+- `chessboard_cols` - 内角点列数 (默认: 11)
+- `square_size` - 方格尺寸 mm (默认: 25.0)
+- `min_captures` - 最少标定图像数 (默认: 15)
+- `output_file` - 输出 JSON 路径 (默认: ir_camera_calibration.json)
 
-Calibrate IR camera intrinsics using a chessboard pattern.
-
-**Requirements:**
-- Chessboard: 12×9 squares, 25mm square size
-- Inner corners: 11×8
-- Minimum 15 images from different angles
-
-**Run calibration:**
+**启动：**
 ```bash
 ros2 run c12_stream_node c12_ir_calibration_node
 ```
 
-**Controls:**
-- Press **'c'** - Capture current frame (when chessboard detected)
-- Press **'s'** - Start calibration (after collecting ≥15 images)
-- Press **'q'** - Quit
+详细文档: **[IR_CALIBRATION_README.md](IR_CALIBRATION_README.md)**
 
-**Output:** `ir_camera_calibration.json`
+### 5. RGB-红外配准标定节点 (c12_stereo_calibration_node)
 
-### Step 2: Stereo Calibration (Homography)
+计算 RGB-红外单应性变换矩阵。
 
-Compute the IR→RGB transformation matrix using synchronized chessboard detections.
+**话题：**
+- 订阅: `/c12/rgb/image_raw`, `/c12/ir/image_raw`
 
-**Requirements:**
-- Same chessboard as Step 1
-- IR calibration file from Step 1
-- Minimum 10 synchronized frame pairs
+**参数：**
+- `chessboard_rows` - 内角点行数 (默认: 8)
+- `chessboard_cols` - 内角点列数 (默认: 11)
+- `min_captures` - 最少帧对数 (默认: 10)
+- `ir_calibration_file` - 红外标定 JSON (默认: ir_camera_calibration.json)
+- `output_file` - 输出 JSON 路径 (默认: homography_ir_to_rgb.json)
 
-**Run calibration:**
+**启动：**
 ```bash
 ros2 run c12_stream_node c12_stereo_calibration_node --ros-args \
   -p ir_calibration_file:=calibration/ir_camera_calibration.json
 ```
 
-**Controls:**
-- Adjust trackbars until both RGB and IR detect the chessboard
-- Press **'c'** - Capture frame pair (when both detected)
-- Press **'s'** - Compute homography (after collecting ≥10 pairs)
-- Press **'q'** - Quit
+详细文档: **[CALIBRATION_GUIDE.md](CALIBRATION_GUIDE.md)**
 
-**Output:** `homography_ir_to_rgb.json`
+## 🛠️ 编译安装
 
-**Tips:**
-- Move the chessboard to different positions and angles
-- Cover the entire field of view
-- Ensure good lighting for RGB detection
-- Use the trackbar controls to enhance RGB detection if needed
+```bash
+cd ~/c12_ws
+colcon build --packages-select c12_stream_node
+source install/setup.bash
+```
 
-## Nodes Reference
+## 📋 依赖项
 
-### c12_dual_stream_node
+- ROS 2 (Humble 或 Foxy)
+- OpenCV (带 FFMPEG 支持)
+- cv_bridge
+- sensor_msgs
+- message_filters
+- Python 3.8+
 
-Streams RGB and IR cameras via RTSP.
+## 🎯 常用命令速查
 
-**Topics:**
-- Published: `/c12/rgb/image_raw`, `/c12/ir/image_raw`
+```bash
+# 完整系统启动
+ros2 launch c12_stream_node c12_full_system.launch.py
 
-**Parameters:**
-- `rgb_uri`, `ir_uri` - RTSP URLs
-- `rgb_topic`, `ir_topic` - Output topic names
-- `fps` - Publishing rate (default: 30.0)
-- `show_window` - Display preview (default: true)
-- `ir_grayscale` - Convert IR to grayscale (default: false)
-- `rtsp_transport` - Transport protocol: tcp/udp (default: tcp)
+# 仅视频流
+ros2 launch c12_stream_node c12_dual_stream.launch.py
 
-### c12_fusion_node
+# 仅云台控制
+ros2 run c12_stream_node c12_gimbal_control
 
-Fuses IR and RGB images using calibrated homography.
+# 查看话题列表
+ros2 topic list | grep c12
 
-**Topics:**
-- Subscribed: `/c12/rgb/image_raw`, `/c12/ir/image_raw`
-- Published: `/c12/fused/image_raw`, `/c12/ir/aligned/image_raw`, `/c12/rgbt/image_raw`
+# 查看话题频率
+ros2 topic hz /c12/rgb/image_raw
 
-**Parameters:**
-- `homography_json` - Path to homography file
-- `rgb_weight` - RGB blending weight (default: 0.6)
-- `ir_weight` - IR blending weight (default: 0.4)
-- `ir_colormap` - IR colormap: JET, HOT, INFERNO, MAGMA, PLASMA, TURBO, BONE, NONE (default: JET)
-- `slop_ms` - Time sync tolerance in ms (default: 50.0)
+# 可视化融合图像
+rqt_image_view /c12/fusion/image
+```
 
-### c12_ir_calibration_node
+## 🎨 RGBT 图像格式
 
-Calibrates IR camera intrinsics using chessboard pattern.
+`/c12/rgbt/image_raw` 发布 4 通道图像，编码为 `bgra8`：
 
-**Topics:**
-- Subscribed: `/c12/ir/image_raw`
+- **B** (Blue) - 蓝色通道，1 字节 (0-255)
+- **G** (Green) - 绿色通道，1 字节 (0-255)
+- **R** (Red) - 红色通道，1 字节 (0-255)
+- **A** (Alpha/Thermal) - 配准后的红外热值，1 字节 (0-255)
 
-**Parameters:**
-- `chessboard_rows` - Inner corner rows (default: 8)
-- `chessboard_cols` - Inner corner columns (default: 11)
-- `square_size` - Square size in mm (default: 25.0)
-- `min_captures` - Minimum calibration images (default: 15)
-- `output_file` - Output JSON path (default: ir_camera_calibration.json)
+**图像尺寸:** 1280×720，每像素 4 字节
 
-### c12_stereo_calibration_node
-
-Computes IR→RGB homography transformation.
-
-**Topics:**
-- Subscribed: `/c12/rgb/image_raw`, `/c12/ir/image_raw`
-
-**Parameters:**
-- `chessboard_rows` - Inner corner rows (default: 8)
-- `chessboard_cols` - Inner corner columns (default: 11)
-- `min_captures` - Minimum frame pairs (default: 10)
-- `ir_calibration_file` - IR calibration JSON (default: ir_camera_calibration.json)
-- `output_file` - Output JSON path (default: homography_ir_to_rgb.json)
-- `refine_on_processed` - Refine corners on enhanced image (default: true)
-
-## RGBT Image Format
-
-The `/c12/rgbt/image_raw` topic publishes 4-channel images with encoding `bgra8`:
-
-- **B** (Blue) - Blue channel, 1 byte (0-255)
-- **G** (Green) - Green channel, 1 byte (0-255)
-- **R** (Red) - Red channel, 1 byte (0-255)
-- **A** (Alpha/Thermal) - Aligned IR thermal value, 1 byte (0-255)
-
-**Image dimensions:** 1280×720, 4 bytes per pixel
-
-**Python example:**
+**Python 示例:**
 ```python
 from cv_bridge import CvBridge
 import numpy as np
@@ -196,11 +271,11 @@ def callback(msg):
     red = rgbt[:, :, 2]
     thermal = rgbt[:, :, 3]
     
-    # Extract pixel at (x=640, y=360)
+    # 提取坐标 (x=640, y=360) 的像素
     pixel = rgbt[360, 640]  # [B, G, R, T]
 ```
 
-## Calibration File Formats
+## 📄 配置文件格式
 
 ### ir_camera_calibration.json
 
@@ -230,26 +305,44 @@ def callback(msg):
 }
 ```
 
-## Build Instructions
+## 🐛 故障排查
+
+### 无法连接 C12
 
 ```bash
-cd ~/c12_ws
-colcon build --packages-select c12_stream_node
-source install/setup.bash
+# 检查网络
+ping 192.168.144.108
+
+# 检查 UDP 端口
+nc -zvu 192.168.144.108 5000
 ```
 
-## Dependencies
+### 云台无响应
 
-- ROS 2 (Humble/Foxy)
-- OpenCV (with FFMPEG support)
-- cv_bridge
-- sensor_msgs
-- message_filters
+1. 确保控制速度设为 3.0 或 10.0（预定义命令）
+2. 确保终端窗口处于激活状态
+3. 查看 [DEBUG] 输出确认命令发送
 
-## License
+### 视频流卡顿
+
+尝试切换传输协议：
+```bash
+ros2 launch c12_stream_node c12_full_system.launch.py rtsp_transport:=udp
+```
+
+### 图像融合偏移
+
+重新标定配准矩阵，参考 [CALIBRATION_GUIDE.md](CALIBRATION_GUIDE.md)
+
+## 📜 许可证
 
 MIT
 
-## Repository
+## 🔗 相关链接
 
-https://github.com/OrionWongg/c12_ros2
+- **GitHub 仓库**: https://github.com/OrionWongg/c12_ros2
+- **C12 SDK 文档**: /home/qianhai/SDK-C12/README.md
+
+## 🙏 致谢
+
+感谢 Skydroid 提供 C12 相机和 SDK 支持。
